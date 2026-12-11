@@ -232,7 +232,7 @@ function openDecision(id) {
       <p class="meta">references ${d.references_out} decisions · referenced by ${d.referenced_by} · cited by ${d.cited_by_files} files</p>
       ${experts.length ? `<p>People who know it: ${experts.map((e) => esc(e.name)).join(", ")}</p>` : ""}
       ${d.commits.length ? `<h3>Commits naming it</h3><ul>${d.commits.map((c) => `<li class="mono">${esc(c)}</li>`).join("")}</ul>` : ""}
-      <h3>Neighbourhood (drag to explore, click a decision to open it)</h3>`;
+      <h3>Neighbourhood (click a decision to open it)</h3>`;
     drawNeighbourhood(id);
     panel.classList.remove("hidden");
   } catch (e) { body.innerHTML = `<p class="err">${esc(e.message)}</p>`; panel.classList.remove("hidden"); }
@@ -241,45 +241,46 @@ function openDecision(id) {
 function drawNeighbourhood(id) {
   const rows = run(`MATCH (d:Decision {id: $id})
     CALL (d) {
-      MATCH (d)-[r:SUPERSEDES|REFERENCES]-(x:Decision) RETURN x.id AS key, 'Decision' AS kind, x.status AS status, type(r) AS rel,
-        CASE WHEN startNode(r) = d THEN 'out' ELSE 'in' END AS dir LIMIT 18
+      MATCH (d)-[r:SUPERSEDES]-(x:Decision) RETURN x.id AS key, 'Decision' AS kind, x.status AS status, type(r) AS rel,
+        CASE WHEN startNode(r) = d THEN 'out' ELSE 'in' END AS dir, 0 AS pri
       UNION ALL
-      MATCH (d)<-[c:CITES]-(f:File) WHERE f.kind IN ['code','test'] RETURN f.name AS key, 'File' AS kind, null AS status, 'CITES' AS rel, 'in' AS dir ORDER BY c.count DESC LIMIT 10
+      MATCH (d)-[r:REFERENCES]-(x:Decision) WHERE NOT EXISTS { (d)-[:SUPERSEDES]-(x) }
+      RETURN x.id AS key, 'Decision' AS kind, x.status AS status, type(r) AS rel,
+        CASE WHEN startNode(r) = d THEN 'out' ELSE 'in' END AS dir, 1 AS pri
       UNION ALL
-      MATCH (d)-[:INTRODUCED_BY]->(:Commit)<-[:AUTHORED]-(p:Person) RETURN p.name AS key, 'Person' AS kind, null AS status, 'WROTE' AS rel, 'in' AS dir
+      MATCH (d)<-[c:CITES]-(f:File) WHERE f.kind IN ['code','test'] RETURN f.name AS key, 'File' AS kind, null AS status, 'CITES' AS rel, 'in' AS dir, 2 AS pri
+      UNION ALL
+      MATCH (d)-[:INTRODUCED_BY]->(:Commit)<-[:AUTHORED]-(p:Person) RETURN p.name AS key, 'Person' AS kind, null AS status, 'WROTE' AS rel, 'in' AS dir, 0 AS pri
     }
-    RETURN key, kind, status, rel, dir`, { id }).rows;
-  const svg = $("#detail-graph");
-  const W = svg.clientWidth || 520, H = 380;
-  const nodes = [{ key: id, kind: "Decision", x: W / 2, y: H / 2, fixed: true, center: true }];
-  const links = [];
-  rows.forEach((r, i) => {
-    const a = (i / rows.length) * Math.PI * 2;
-    nodes.push({ ...r, x: W / 2 + Math.cos(a) * 140, y: H / 2 + Math.sin(a) * 140 });
-    links.push({ s: 0, t: nodes.length - 1, rel: r.rel });
-  });
-  for (let it = 0; it < 250; it++) {
-    for (const n of nodes) { n.vx = 0; n.vy = 0; }
-    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
-      const a = nodes[i], b = nodes[j];
-      let dx = a.x - b.x, dy = a.y - b.y; const d2 = dx * dx + dy * dy + 0.01; const f = 900 / d2;
-      a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
-    }
-    for (const l of links) {
-      const a = nodes[l.s], b = nodes[l.t];
-      const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1, f = (d - 120) * 0.05;
-      b.vx -= (dx / d) * f; b.vy -= (dy / d) * f;
-    }
-    for (const n of nodes) if (!n.fixed) {
-      n.x = Math.max(30, Math.min(W - 30, n.x + Math.max(-8, Math.min(8, n.vx))));
-      n.y = Math.max(20, Math.min(H - 20, n.y + Math.max(-8, Math.min(8, n.vy))));
-    }
+    RETURN key, kind, status, rel, dir, pri ORDER BY pri, key`, { id }).rows;
+  // keep it readable: all SUPERSEDES + the author, then up to 10 references and 6 files
+  const keep = [], seen = new Set();
+  let refs = 0, files = 0;
+  for (const r of rows) {
+    if (seen.has(r.kind + r.key)) continue;
+    if (r.rel === "REFERENCES" && ++refs > 10) continue;
+    if (r.rel === "CITES" && ++files > 6) continue;
+    seen.add(r.kind + r.key); keep.push(r);
   }
+  const svg = $("#detail-graph");
+  const W = svg.clientWidth || 520, H = 380, cx = W / 2, cy = H / 2;
   const color = (n) => n.center ? "#4fc3f7" : n.kind === "File" ? "#90a4ae" : n.kind === "Person" ? "#ce93d8" :
     ["superseded", "deprecated", "rejected"].includes(n.status) ? "#ffb74d" : "#66bb6a";
   const lc = { SUPERSEDES: "#ffb74d", REFERENCES: "#3b4b5c", CITES: "#55626f", WROTE: "#ce93d8" };
-  svg.innerHTML = links.map((l) => `<line x1="${nodes[l.s].x}" y1="${nodes[l.s].y}" x2="${nodes[l.t].x}" y2="${nodes[l.t].y}" stroke="${lc[l.rel]}" stroke-width="${l.rel === "SUPERSEDES" ? 2.5 : 1}"/>`).join("") +
-    nodes.map((n) => `<g ${n.kind === "Decision" ? `class="adr" data-adr="${esc(n.key)}"` : ""}><circle cx="${n.x}" cy="${n.y}" r="${n.center ? 11 : 7}" fill="${color(n)}"/><text x="${n.x + 10}" y="${n.y + 4}">${esc(n.key)}${n.rel && n.kind === "Decision" ? " · " + n.rel.toLowerCase() + (n.dir === "out" ? " →" : " ←") : ""}</text></g>`).join("");
+  const nodes = keep.map((r, i) => {
+    const a = -Math.PI / 2 + ((i + 0.5) / keep.length) * Math.PI * 2;
+    return { ...r, a, x: cx + Math.cos(a) * (W * 0.30), y: cy + Math.sin(a) * (H * 0.38) };
+  });
+  const label = (n) => n.key + (n.kind === "Decision" ? (n.rel === "SUPERSEDES" ? (n.dir === "out" ? " (older)" : " (newer)") : "") : "");
+  svg.innerHTML =
+    nodes.map((n) => `<line x1="${cx}" y1="${cy}" x2="${n.x}" y2="${n.y}" stroke="${lc[n.rel]}" stroke-width="${n.rel === "SUPERSEDES" ? 3 : 1}"/>`).join("") +
+    nodes.map((n) => {
+      const right = Math.cos(n.a) >= 0;
+      return `<g ${n.kind === "Decision" ? `class="adr" data-adr="${esc(n.key)}"` : ""}><circle cx="${n.x}" cy="${n.y}" r="7" fill="${color(n)}"/>` +
+        `<text x="${n.x + (right ? 10 : -10)}" y="${n.y + 4}" text-anchor="${right ? "start" : "end"}">${esc(label(n))}</text></g>`;
+    }).join("") +
+    `<circle cx="${cx}" cy="${cy}" r="12" fill="#4fc3f7"/><text x="${cx}" y="${cy - 18}" text-anchor="middle" style="font-weight:700">${esc(id)}</text>` +
+    `<text x="8" y="${H - 8}" style="fill:#9aa4b2">orange = superseded/supersedes · green = in force · grey = code · purple = author</text>`;
 }
 
 // -------------------------------------------------------------------- wiring --

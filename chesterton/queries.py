@@ -143,9 +143,15 @@ RETURN d.id AS id, d.title AS title, d.status AS status, d.date AS date, d.area 
 
 QUERIES["lineage"] = """
 MATCH (d:Decision {id: $id})
-MATCH p = (d)-[:SUPERSEDES*0..8]-(x:Decision)
-WITH DISTINCT x
-MATCH (x)-[r:SUPERSEDES]->(y:Decision)
+CALL (d) {
+  MATCH (d)-[:SUPERSEDES*0..8]->(x:Decision) RETURN x
+  UNION
+  MATCH (d)<-[:SUPERSEDES*0..8]-(x:Decision) RETURN x
+}
+WITH collect(x) AS chain
+UNWIND chain AS x
+MATCH (x)-[:SUPERSEDES]->(y:Decision)
+WHERE y IN chain
 RETURN x.id AS newer, x.status AS newer_status, y.id AS older, y.status AS older_status
 ORDER BY newer, older
 """
