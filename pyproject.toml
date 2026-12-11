@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chesterton-relate"
+version = "0.1.0"
+description = "Decision-provenance graph for codebases and coding agents, on Relate (embedded Cypher graph database)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = ["relate-db>=1.6.0", "pyyaml>=6"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+chesterton = "chesterton.cli:main"
+
+[tool.setuptools]
+packages = ["chesterton"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

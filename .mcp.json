@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "chesterton": {
+      "command": "relate",
+      "args": [
+        "serve",
+        "--mcp",
+        "stdio",
+        "--database",
+        "data/relate.rl",
+        "--read-only"
+      ]
+    }
+  }
+}

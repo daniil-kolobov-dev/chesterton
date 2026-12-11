@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chesterton · why is this fence here? · Relate in the browser</title>
+<meta name="description" content="A decision-provenance graph of the Relate repository (808 ADRs, 10k code citations, 1.5k commits) running on Relate's WebAssembly engine in your browser.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Chesterton</h1>
+    <p class="pitch">Before you (or your coding agent) tear down a fence, find out why it was put up.</p>
+  </div>
+  <p class="sub">The decision graph of <a href="https://github.com/relatedb/relate">relatedb/relate</a>: every ADR, every line of code that cites one, the commits, people and releases around them.
+  It runs on <b>Relate's WebAssembly engine, in this tab</b>: no server, no install, no API key. Every panel shows the Cypher it ran.</p>
+  <div id="status" class="status">Loading the Relate WASM engine…</div>
+</header>
+
+<nav id="tabs">
+  <button data-tab="why" class="active">Why this file?</button>
+  <button data-tab="ask">Ask the decisions</button>
+  <button data-tab="stale">Stale citations</button>
+  <button data-tab="impact">Impact of a decision</button>
+  <button data-tab="cypher">Cypher console</button>
+</nav>
+
+<main>
+  <section id="tab-why" class="tab active">
+    <form id="why-form" class="bar">
+      <input id="why-path" list="file-list" placeholder="a file path, e.g. surfaces/relate-wasm/src/lib.rs" autocomplete="off">
+      <datalist id="file-list"></datalist>
+      <button>Why?</button>
+    </form>
+    <div class="chips" data-target="why-path" data-form="why-form">
+      <span>Try:</span>
+      <button type="button">surfaces/relate-wasm/src/lib.rs</button>
+      <button type="button">relate/relate-storage/src/wal.rs</button>
+      <button type="button">surfaces/relate-cli/src/main.rs</button>
+      <button type="button">surfaces/relate-bolt/src/lib.rs</button>
+    </div>
+    <div id="why-out" class="out"></div>
+  </section>
+
+  <section id="tab-ask" class="tab">
+    <form id="ask-form" class="bar">
+      <input id="ask-q" placeholder="a question, e.g. how does the browser build persist data">
+      <button>Ask</button>
+    </form>
+    <div class="chips" data-target="ask-q" data-form="ask-form">
+      <span>Try:</span>
+      <button type="button">opfs browser persistence</button>
+      <button type="button">wal replay torn tail</button>
+      <button type="button">bolt protocol authentication</button>
+      <button type="button">vector index similarity</button>
+    </div>
+    <p class="hint">Hybrid retrieval: a BM25 full-text index and a vector index over the 808 decisions, fused by reciprocal rank in one Cypher statement, then expanded through the graph to the decision now in force and the code it governs.</p>
+    <div id="ask-out" class="out"></div>
+  </section>
+
+  <section id="tab-stale" class="tab">
+    <p class="hint">Code and tests that cite a decision which is superseded, retired or does not exist. Each row names the decision that replaced it, found by walking the <code>SUPERSEDES</code> chain.</p>
+    <button id="stale-run" class="primary">Run the lint</button>
+    <div id="stale-out" class="out"></div>
+  </section>
+
+  <section id="tab-impact" class="tab">
+    <form id="impact-form" class="bar">
+      <input id="impact-id" placeholder="an ADR id, e.g. ADR-0145">
+      <button>Impact</button>
+    </form>
+    <div class="chips" data-target="impact-id" data-form="impact-form">
+      <span>Try:</span><button type="button">ADR-0145</button><button type="button">ADR-0028</button><button type="button">ADR-0116</button>
+    </div>
+    <div id="impact-out" class="out"></div>
+  </section>
+
+  <section id="tab-cypher" class="tab">
+    <textarea id="cy-text" rows="7" spellcheck="false">MATCH (p:Person)-[:AUTHORED]->(:Commit)-[:TOUCHED]->(:File)<-[:DOCUMENTED_IN]-(d:Decision)
+WHERE NOT p.bot
+RETURN p.name AS person, count(DISTINCT d) AS decisions_written_or_edited
+ORDER BY decisions_written_or_edited DESC LIMIT 10</textarea>
+    <div class="chips cy-examples"><span>Examples:</span></div>
+    <button id="cy-run" class="primary">Run</button>
+    <div id="cy-out" class="out"></div>
+  </section>
+
+  <aside id="detail" class="detail hidden">
+    <button id="detail-close" class="close" title="close">×</button>
+    <div id="detail-body"></div>
+    <svg id="detail-graph" width="100%" height="380"></svg>
+  </aside>
+</main>
+
+<footer>
+  <a href="https://github.com/daniil-kolobov-dev/chesterton">Source on GitHub</a> ·
+  Built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a> ·
+  Engine: <a href="https://relatedb.ai">Relate</a> (Apache-2.0) WebAssembly build, vendored in <code>docs/vendor/relate-wasm/</code> ·
+  <span id="engine-version"></span>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
