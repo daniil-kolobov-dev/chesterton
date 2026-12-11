@@ -4,7 +4,7 @@
 Chesterton turns a repository's Architecture Decision Records, the code comments that cite them, and the git history around them into one Relate graph. You can then ask *why is this file the way it is*, *which decision is actually in force now*, *who to ask*, and *what breaks if a decision changes*, from the CLI, from a coding agent over MCP, or in the browser.
 
 **Live demo (runs Relate's WebAssembly engine in your tab, nothing to install):** https://daniil-kolobov-dev.github.io/chesterton/
-**Demo video (2 min):** https://github.com/daniil-kolobov-dev/chesterton/releases/download/v0.1.0/chesterton-demo.mp4
+**Demo video (93 s):** https://vimeo.com/1254432988 (also attached to the [v0.1.0 release](https://github.com/daniil-kolobov-dev/chesterton/releases/tag/v0.1.0))
 
 The bundled graph is the decision history of Relate itself: 808 ADRs, 10,687 file-to-ADR citations from 2,829 files, 1,532 commits, 11 people and 13 releases of [relatedb/relate](https://github.com/relatedb/relate).
 
